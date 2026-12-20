@@ -1,0 +1,9 @@
+numpy
+pandas
+scikit-learn
+tensorflow
+opencv-python
+mediapipe
+librosa
+matplotlib
+joblib

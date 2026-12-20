@@ -1,0 +1,27 @@
+# Datasets and media
+data/
+*.mp4
+*.avi
+*.mov
+*.wav
+*.mp3
+
+# Model weights
+*.keras
+*.h5
+*.pkl
+*.joblib
+*.pth
+*.pt
+
+# Generated results
+outputs/
+
+# Python temporary files
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.env
+
+# System files
+.DS_Store
