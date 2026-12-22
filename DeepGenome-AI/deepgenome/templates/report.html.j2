@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepGenome report: {{ e.file.name }}</title>
+<style>
+  :root { --ink: #17212b; --soft: #55626f; --rule: #d5dbe1; --mark: #b3261e; --signal: #1f5f8b; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 800px; padding: 32px 20px 56px; background: #fff;
+         color: var(--ink); font: 16px/1.55 system-ui, sans-serif; }
+  h1 { font-size: 1.05rem; margin: 0; }
+  h2 { font-size: 1.2rem; margin: 40px 0 12px; }
+  h3 { font-size: 1rem; margin: 24px 0 6px; }
+  p { margin: 0 0 10px; }
+  .soft { color: var(--soft); }
+  .file { overflow-wrap: anywhere; margin-bottom: 28px; }
+  .verdict { font-size: 2rem; line-height: 1.2; font-weight: 700; margin: 0 0 8px; }
+  .verdict.fake { color: var(--mark); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0;
+           border-bottom: 1px solid var(--rule); }
+  th { width: 30%; font-weight: 600; }
+  td { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .axis { display: flex; justify-content: space-between; font-size: .85rem; }
+  .key span { display: inline-block; width: 28px; border-top: 3px solid var(--signal); vertical-align: middle; margin-right: 6px; }
+  .key .sound { border-color: #c25e00; margin-left: 18px; }
+  .faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+  figure { margin: 0; } figure img { width: 100%; display: block; }
+  figcaption { font-size: .85rem; margin-top: 4px; }
+  li { margin-bottom: 6px; }
+  @media print { body { padding: 0; } h2, h3 { break-after: avoid; } figure, tr, section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<h1>DeepGenome forensic report</h1>
+<p class="soft file">{{ e.file.name }}</p>
+
+<p class="verdict{{ ' fake' if e.assessment.verdict == 'likely manipulated' }}">{{ e.assessment.verdict | capitalize }}</p>
+<p>{{ e.assessment.reason }}</p>
+<p class="soft">{{ e.assessment.basis }}</p>
+
+<h2>Summary</h2>
+<table>
+{% for c in checks %}<tr><th scope="row">{{ c.name }}</th><td>{{ c.headline }}</td></tr>
+{% endfor %}</table>
+
+<h2>What each check found</h2>
+{% for c in checks %}
+<h3>{{ c.name }}: {{ c.headline }}</h3>
+<p class="soft">{{ c.about }}</p>
+<p>{{ c.details | join(' ') }}</p>
+{% endfor %}
+
+{% if charts or lips %}
+<h2>Timeline</h2>
+{% for c in charts %}
+<section>
+<h3>{{ c.title }}</h3>
+<svg viewBox="0 0 {{ width }} {{ height }}" role="img" aria-label="{{ c.title }} over time">
+  {% for x, w in c.bands %}<rect x="{{ '%.1f' | format(x) }}" y="0" width="{{ '%.1f' | format(w) }}" height="{{ height }}" fill="#b3261e" opacity=".14"/>{% endfor %}
+  <path d="M0,{{ height }}H{{ width }}" stroke="#d5dbe1"/>
+  <path d="M0,{{ '%.1f' | format(c.line) }}H{{ width }}" stroke="#55626f" stroke-dasharray="4 4"/>
+  <path d="{{ c.path }}" fill="none" stroke="#1f5f8b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
+<div class="axis soft"><span>{{ 0 | clock }}</span><span>{{ total | clock }}</span></div>
+<p>{{ c.note }}</p>
+</section>
+{% endfor %}
+{% if lips %}
+<section>
+<h3>Lip-sync: mouth opening and loudness</h3>
+<p class="key"><span class="mouth"></span>Mouth opening <span class="sound"></span>Loudness</p>
+<svg viewBox="0 0 {{ width }} {{ height }}" role="img" aria-label="Mouth opening and loudness over time">
+  <path d="M0,{{ height }}H{{ width }}" stroke="#d5dbe1"/>
+  <path d="{{ lips.sound }}" fill="none" stroke="#c25e00" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="{{ lips.mouth }}" fill="none" stroke="#1f5f8b" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
+<div class="axis soft"><span>{{ 0 | clock }}</span><span>{{ total | clock }}</span></div>
+<p>Each line is scaled to its own highest point. Look at whether they rise together, not at their heights.</p>
+</section>
+{% endif %}
+{% endif %}
+
+{% if faces %}
+<h2>Highest-scoring faces</h2>
+<div class="faces">
+{% for f in faces %}<figure><img src="data:image/jpeg;base64,{{ f.jpeg }}" alt="Face at {{ f.time | clock }}">
+<figcaption>{{ f.time | clock }}, {{ '%.0f' | format(100 * f.probability) }}%</figcaption></figure>
+{% endfor %}</div>
+{% endif %}
+
+<h2>Limits of this result</h2>
+<ul>{% for note in e.limitations %}<li>{{ note }}</li>{% endfor %}</ul>
+
+<h2>File and analysis record</h2>
+<table>
+<tr><th scope="row">SHA-256</th><td>{{ e.file.sha256 }}</td></tr>
+<tr><th scope="row">Size</th><td>{{ '{:,}'.format(e.file.bytes) }} bytes</td></tr>
+<tr><th scope="row">Length</th><td>{{ e.file.duration_seconds | clock }}</td></tr>
+<tr><th scope="row">Face visible</th><td>{{ '%.0f' | format(100 * e.quality.face_visible) }}% of analysed frames</td></tr>
+<tr><th scope="row">Analysed (UTC)</th><td>{{ e.analysed_at }}</td></tr>
+<tr><th scope="row">DeepGenome</th><td>{{ e.deepgenome_version }}</td></tr>
+{% for name, m in e.models.items() %}<tr><th scope="row">{{ name | capitalize }} model SHA-256</th><td>{{ m.sha256 }}</td></tr>
+{% endfor %}</table>
+</body>
+</html>
